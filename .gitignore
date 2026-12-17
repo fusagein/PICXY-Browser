@@ -1,0 +1,25 @@
+# Firefox upstream source is FETCHED by the build system, never committed
+upstream/firefox-source/
+upstream/*.tar*
+upstream/*.zip
+
+# Mozilla build output
+objdir*/
+/dist/
+/artifacts/
+*.pdb
+*.ilk
+*.log
+
+# CI-generated reports (committed snapshots live in docs/)
+reports/
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store

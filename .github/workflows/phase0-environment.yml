@@ -1,0 +1,127 @@
+name: Phase 0 · Environment Inventory
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase0-environment
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    name: Windows runner feasibility inventory
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PICXY Browser
+        uses: actions/checkout@v4
+
+      - name: System, toolchain & upstream probes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          $r = @()
+          $r += '# PICXY Phase 0 — Windows Runner Inventory'
+          $r += ''
+          $r += "- Generated: $(Get-Date -Format o)"
+          $r += "- Run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$($env:GITHUB_RUN_ID)"
+          $r += "- Runner image: $env:RUNNER_OS / $env:ImageOS $env:ImageVersion"
+          $r += ''
+          $r += '## OS'
+          $os = Get-CimInstance Win32_OperatingSystem
+          $r += "- Caption: $($os.Caption)"
+          $r += "- Version: $($os.Version) (Build $($os.BuildNumber))"
+          $r += "- Architecture: $($os.OSArchitecture)"
+          $r += ''
+          $r += '## CPU'
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $r += "- $($cpu.Name)"
+          $r += "- Cores: $($cpu.NumberOfCores) physical / $($cpu.NumberOfLogicalProcessors) logical"
+          $r += ''
+          $r += '## Memory'
+          $r += "- Total: $([math]::Round($os.TotalVisibleMemorySize/1MB,2)) GB"
+          $r += "- Free at start: $([math]::Round($os.FreePhysicalMemory/1MB,2)) GB"
+          $r += ''
+          $r += '## Local disks (hosted runners: C: is small, D: is the big volume)'
+          Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
+            $free = [math]::Round($_.FreeSpace/1GB,1)
+            $size = [math]::Round($_.Size/1GB,1)
+            $flag = ''
+            if ($free -lt 50) { $flag = ' ⚠️ <50GB free' }
+            if ($free -ge 50) { $flag = ' ✅' }
+            $r += "- $($_.DeviceID) Total $size GB | Free $free GB$flag"
+          }
+          $r += ''
+          $r += '## Toolchain probes'
+          function Probe([string]$name, [string]$cmd) {
+            try {
+              $out = (& cmd /c "$cmd 2>&1") | Select-Object -First 2
+              if (-not $out) { $out = @('(no output)') }
+              $script:r += "- $name → $($out -join ' | ')"
+            } catch {
+              $script:r += "- $name → NOT AVAILABLE"
+            }
+          }
+          Probe 'git'      'git --version'
+          Probe 'python'   'python --version'
+          Probe 'py -3'    'py -3 --version'
+          Probe 'rustup'   'rustup --version'
+          Probe 'rustc'    'rustc --version'
+          Probe 'cargo'    'cargo --version'
+          Probe 'nasm'     'nasm -v'
+          Probe 'yasm'     'yasm --version'
+          Probe 'clang'    'clang --version'
+          Probe 'cmake'    'cmake --version'
+          Probe 'dotnet'   'dotnet --list-sdks'
+          Probe 'WiX candle' 'candle.exe -?'
+          $r += ''
+          $r += '## Visual Studio (Mozilla requires MSVC + Windows SDK)'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vswhere) {
+            $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            $vsVer  = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property catalog_productDisplayVersion
+            if ($vsPath) { $r += "- VS with C++ toolset: $vsVer @ $vsPath" }
+            else { $r += '- ❌ No Visual Studio with VC.Tools.x86.x64 found' }
+          } else { $r += '- ❌ vswhere.exe not found' }
+          $sdkRoot = 'C:\Program Files (x86)\Windows Kits\10\Include'
+          if (Test-Path $sdkRoot) {
+            $sdkVers = (Get-ChildItem $sdkRoot -Directory).Name | Sort-Object -Descending | Select-Object -First 3
+            $r += "- Windows 10/11 SDK: $($sdkVers -join ', ')"
+          } else { $r += '- ❌ Windows SDK not found' }
+          if (Test-Path 'C:\mozilla-build') { $r += '- MozillaBuild: present' } else { $r += '- MozillaBuild: absent (must be bootstrapped in Phase 1)' }
+          $r += ''
+          $r += '## Upstream Firefox source probes (git ls-remote — presence check only)'
+          $repos = @(
+            'https://github.com/mozilla-firefox/firefox.git',
+            'https://github.com/mozilla/gecko-dev.git',
+            'https://github.com/mozilla/firefox.git'
+          )
+          foreach ($repo in $repos) {
+            $out = (& git ls-remote --heads $repo 2>&1) | Select-Object -First 3
+            $code = $LASTEXITCODE
+            $marker = '❌'
+            if ($code -eq 0) { $marker = '✅' }
+            $joined = ($out | ForEach-Object { "$_" }) -join ' || '
+            if ($joined.Length -gt 300) { $joined = $joined.Substring(0,300) + ' …' }
+            $r += "- $marker ``$repo`` exit=$code → $joined"
+          }
+          $r += ''
+          $r += '## Verdict placeholders'
+          $r += '- Firefox Windows build needs roughly 30–50 GB of free disk and several GB of RAM; evaluate disk rows above.'
+          $r += '- WinUI 3 / Windows App SDK feasibility is probed in the dedicated Phase 0 PoC workflow (not this one).'
+
+          $text = $r -join "`n"
+          Set-Content -Path 'reports/phase0-environment.md' -Value $text -Encoding utf8
+          Write-Host $text
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $text -Encoding utf8
+
+      - name: Upload inventory artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-environment-report
+          path: reports/
+          if-no-files-found: error
