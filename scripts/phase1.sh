@@ -23,6 +23,18 @@ echo "MozillaBuild: $MB_ROOT"
 for c in "$MB_ROOT/python3" "$MB_ROOT/python"; do
   if [ -d "$c" ]; then export PATH="$c:$PATH"; break; fi
 done
+# MozillaBuild's bash --login rebuilds PATH and drops the runner's tools —
+# re-add git (needed for the apply report) and rust/cargo (needed by mach).
+for g in "/c/Program Files/Git/cmd" "/c/Program Files/Git/bin" \
+         "$MB_ROOT/git/cmd" "$MB_ROOT/mingw64/bin" "$MB_ROOT/usr/bin"; do
+  [ -d "$g" ] && PATH="$g:$PATH"
+done
+for r in "$HOME/.cargo/bin" "/c/Users/runneradmin/.cargo/bin" "/c/Users/$USERNAME/.cargo/bin"; do
+  [ -d "$r" ] && PATH="$r:$PATH"
+done
+export PATH
+command -v git >/dev/null 2>&1 && echo "git: $(git --version)" || echo "WARN: git still not on PATH"
+command -v rustc >/dev/null 2>&1 && echo "rustc: $(rustc --version)" || echo "WARN: rustc not on PATH (mach may bootstrap or fail)"
 command -v python >/dev/null 2>&1 && python --version || echo "WARN: python not on PATH"
 
 case "$STAGE" in
@@ -71,16 +83,19 @@ apply)
   # 4) monochrome chrome theme (SPEC §6–8)
   CSS="$WORK/picxy/native-ui/theme/picxy-chrome.css"
   THEME=""
-  for c in "$SRC/browser/themes/shared/browser.css" \
-           "$SRC/browser/themes/shared/general.css" \
-           "$SRC/browser/themes/shared/tabs.css"; do
-    [ -f "$c" ] && THEME="$c" && break
+  for c in browser-shared.css browser.css general.css tabs.css; do
+    f="$SRC/browser/themes/shared/$c"
+    [ -f "$f" ] && THEME="$f" && break
   done
-  if [ -n "$THEME" ] && ! grep -q 'PICXY-CHROME-BEGIN' "$THEME"; then
+  if [ -z "$THEME" ]; then
+    THEME=$(grep -rl -e 'navigator-toolbox' -e 'TabsToolbar' \
+      "$SRC/browser/themes/shared" --include='*.css' 2>/dev/null | head -1 || true)
+  fi
+  if [ -n "$THEME" ] && [ -f "$THEME" ] && ! grep -q 'PICXY-CHROME-BEGIN' "$THEME"; then
     cat "$CSS" >> "$THEME"
     echo "chrome theme appended: $THEME"
   else
-    echo "::warning::chrome theme target not found"
+    echo "::warning::chrome theme target not found (checked browser-shared.css + grep fallback)"
   fi
 
   { echo "== PICXY apply report =="
@@ -89,8 +104,8 @@ apply)
     echo
     echo "-- diffstat --"
     git -C "$SRC" diff --stat
-  } > "$WORK/apply-report.txt" 2>&1
-  cat "$WORK/apply-report.txt"
+  } > "$WORK/apply-report.txt" 2>&1 || echo "::warning::apply report generation had issues"
+  cat "$WORK/apply-report.txt" 2>/dev/null || true
   ;;
 
 build)
