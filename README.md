@@ -19,6 +19,8 @@ Part of the **PICXY Suite** (`Internet`) — a 100% native minimalist Android ap
 - **Liquid Glass UI** powered by [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) + PICXY color palette (`#080808` → `#F4F4F0`)
 - Bundled **Inter** typography + 100% official **Tabler Icons**
 - **GeckoView engine** — the real Firefox engine (`org.mozilla.geckoview`), not a WebView
+- **Multi-tab browsing** with a glass tab strip & per-tab state
+- **History & bookmarks** — local, capped, deduped, atomic writes
 - **Glass URL bar** with live progress, back/forward & reload controls
 - Tracking protection on by default (`useTrackingProtection`)
 - Minimalist **PICXY Liquid Glass** chrome, 100% native Kotlin + Jetpack Compose
