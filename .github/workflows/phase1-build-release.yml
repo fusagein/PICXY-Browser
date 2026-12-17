@@ -22,7 +22,7 @@ jobs:
       - name: Checkout PICXY Browser
         uses: actions/checkout@v4
 
-      - name: Prepare workspace on D:
+      - name: "Prepare workspace on D drive"
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path $env:WORK | Out-Null
