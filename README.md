@@ -25,6 +25,7 @@ Part of the **PICXY Suite** (`Internet`) — a 100% native minimalist Android ap
 - Tracking protection on by default (`useTrackingProtection`)
 - Minimalist **PICXY Liquid Glass** chrome, 100% native Kotlin + Jetpack Compose
 - Built, tested, linted, and signed 100% on GitHub Actions (`.github/workflows/build.yml`)
+- **Private tabs, session restore & find-in-page** — GeckoView private mode, reopen last page, in-page search
 
 ---
 
@@ -62,3 +63,16 @@ An independent, privacy-first **Windows browser** built from the official Firefo
 
 ⚠️ Unofficial project. Not affiliated with, endorsed by, or sponsored by Mozilla.
 Firefox, GeckoView and related trademarks belong to the Mozilla Foundation.
+
+## 🏗 Architecture
+Single-Activity GeckoView (Mozilla engine, never WebView) with a Compose chrome: tab strip, address bar, history/bookmarks overlays. Pure URL/history logic in `BrowserLogic` (unit-tested); persistence in `BrowserStore`.
+
+## 🔐 Permissions
+- `android.permission.INTERNET`
+- `android.permission.POST_NOTIFICATIONS`
+
+All permissions are requested at runtime with an explanation; nothing is uploaded — every operation is local to the device.
+
+## ✅ Testing
+- `./gradlew testDebugUnitTest` — URL normalization, history/bookmark round-trips — pure JVM, no device needed.
+- CI on every push: debug + release assemble, `bundleRelease`, non-blocking osv-scanner dependency report, and SHA-256 checksums published with the GitHub release.

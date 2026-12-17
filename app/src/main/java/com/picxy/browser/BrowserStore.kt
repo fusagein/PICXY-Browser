@@ -11,6 +11,14 @@ class BrowserStore(context: Context) {
 
     private val historyFile = File(context.filesDir, "browser_history.json")
     private val bookmarksFile = File(context.filesDir, "browser_bookmarks.json")
+    private val prefs = context.getSharedPreferences("browser_prefs", Context.MODE_PRIVATE)
+
+    /** Last non-private page URL — used for session restore on next launch. */
+    fun loadLastUrl(): String? = prefs.getString("lastUrl", null)
+
+    fun saveLastUrl(url: String) {
+        prefs.edit().putString("lastUrl", url).apply()
+    }
 
     fun loadHistory(): List<HistoryEntry> =
         runCatching { BrowserLogic.parseHistory(historyFile.readText()) }.getOrDefault(emptyList())

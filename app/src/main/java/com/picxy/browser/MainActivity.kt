@@ -68,7 +68,8 @@ class BrowserTab(val id: Long, val session: GeckoSession) {
     var loading by mutableStateOf(false)
     var canBack by mutableStateOf(false)
     var canForward by mutableStateOf(false)
-    val displayTitle: String get() = title.ifBlank { url }
+    var isPrivate by mutableStateOf(false)
+    val displayTitle: String get() = (if (isPrivate) "\uD83D\uDD76\uFE0F " else "") + title.ifBlank { url }
 }
 
 enum class BrowserOverlay { NONE, HISTORY, BOOKMARKS }
@@ -117,6 +118,17 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
     var overlay by remember { mutableStateOf(BrowserOverlay.NONE) }
     var history by remember { mutableStateOf(store.loadHistory()) }
     var bookmarks by remember { mutableStateOf(store.loadBookmarks()) }
+    var findVisible by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+
+    fun runFind(backwards: Boolean) {
+        val tab = activeTab ?: return
+        if (findQuery.isBlank()) return
+        tab.session.finder.find(
+            findQuery,
+            if (backwards) GeckoSession.FINDER_FIND_BACKWARDS else GeckoSession.FINDER_FIND_FORWARD
+        ).then { /* highlight is rendered by GeckoView */ }
+    }
 
     val activeTab = tabs.find { it.id == activeId }
 
@@ -135,6 +147,7 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
                         val next = BrowserLogic.pushHistory(store.loadHistory(), entry)
                         store.saveHistory(next)
                         history = next
+                        if (!tab.isPrivate) store.saveLastUrl(tab.url)
                     }
                 }
             }
@@ -166,12 +179,15 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
         address = tab.url
     }
 
-    fun newTab(url: String = BrowserLogic.HOME_URL) {
-        val settings = GeckoSessionSettings.Builder().useTrackingProtection(true).build()
+    fun newTab(url: String = BrowserLogic.HOME_URL, privateMode: Boolean = false) {
+        val settingsBuilder = GeckoSessionSettings.Builder().useTrackingProtection(true)
+        if (privateMode) settingsBuilder.usePrivateMode(true)
+        val settings = settingsBuilder.build()
         val session = GeckoSession(settings)
         session.open(runtime)
         onSessionCreated(session)
         val tab = BrowserTab(nextId++, session)
+        tab.isPrivate = privateMode
         attachDelegates(tab)
         tabs.add(tab)
         activeId = tab.id
@@ -190,9 +206,12 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
         }
     }
 
-    // initial tab
+    // initial tab — restore last non-private page
     LaunchedEffect(Unit) {
-        if (tabs.isEmpty()) newTab()
+        if (tabs.isEmpty()) {
+            val restored = runCatching { store.loadLastUrl() }.getOrNull()
+            newTab(restored?.takeIf { it.startsWith("http") } ?: BrowserLogic.HOME_URL)
+        }
     }
 
     // keep the URL field in sync with the active tab (but not while typing — address
@@ -312,8 +331,48 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
                     }
                 }
                 CircleCtrl(label = "+", enabled = true) { newTab() }
+                TextChip(label = "Private") { newTab(privateMode = true) }
+                TextChip(label = "Find") { findVisible = !findVisible }
                 TextChip(label = "History") { overlay = BrowserOverlay.HISTORY }
                 TextChip(label = "Bookmarks") { overlay = BrowserOverlay.BOOKMARKS }
+            }
+
+            // ── find-in-page bar ──
+            if (findVisible) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = findQuery,
+                        onValueChange = {
+                            findQuery = it
+                            runFind(backwards = false)
+                        },
+                        singleLine = true,
+                        placeholder = { Text("Find in page", color = PicxyColors.TextMuted) },
+                        modifier = Modifier.weight(1f),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = PicxyColors.PureWhite,
+                            unfocusedTextColor = PicxyColors.PureWhite,
+                            focusedBorderColor = PicxyColors.OffWhite,
+                            unfocusedBorderColor = PicxyColors.Hairline,
+                            cursorColor = PicxyColors.PureWhite,
+                            focusedContainerColor = PicxyColors.SurfaceDark,
+                            unfocusedContainerColor = PicxyColors.SurfaceDark
+                        )
+                    )
+                    TextChip(label = "↑") { runFind(backwards = true) }
+                    TextChip(label = "↓") { runFind(backwards = false) }
+                    TextChip(label = "✕") {
+                        activeTab?.session?.finder?.clear()
+                        findVisible = false
+                        findQuery = ""
+                    }
+                }
             }
 
             // ── content ──
