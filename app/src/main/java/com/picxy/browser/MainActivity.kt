@@ -127,10 +127,11 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
     fun runFind(backwards: Boolean) {
         val tab = activeTab ?: return
         if (findQuery.isBlank()) return
+        // Fire-and-forget: GeckoView renders the highlight itself.
         tab.session.finder.find(
             findQuery,
             if (backwards) GeckoSession.FINDER_FIND_BACKWARDS else GeckoSession.FINDER_FIND_FORWARD
-        ).then { /* highlight is rendered by GeckoView */ }
+        )
     }
 
     fun attachDelegates(tab: BrowserTab) {
