@@ -8,12 +8,15 @@ WORK="${WORK:-/d/picxy-work}"
 SRC="$WORK/firefox"
 STAGE="${1:?usage: phase1.sh apply|build|verify}"
 
-# --- locate MozillaBuild (extracted somewhere under $WORK) ---
-MB_ROOT=""
-s=$(find "$WORK" -maxdepth 3 -name start-shell.bat 2>/dev/null | head -1 || true)
-[ -n "$s" ] && MB_ROOT="$(dirname "$s")"
+# --- locate MozillaBuild: honor MB_ROOT from the workflow, else search $WORK ---
+MB_ROOT="${MB_ROOT:-}"
 if [ -z "$MB_ROOT" ] || [ ! -d "$MB_ROOT" ]; then
-  echo "FATAL: MozillaBuild not found under $WORK"
+  MB_ROOT=""
+  s=$(find "$WORK" -maxdepth 3 -name start-shell.bat 2>/dev/null | head -1 || true)
+  [ -n "$s" ] && MB_ROOT="$(dirname "$s")"
+fi
+if [ -z "$MB_ROOT" ] || [ ! -d "$MB_ROOT" ]; then
+  echo "FATAL: MozillaBuild not found (MB_ROOT='${MB_ROOT:-}' and nothing under $WORK)"
   exit 1
 fi
 echo "MozillaBuild: $MB_ROOT"

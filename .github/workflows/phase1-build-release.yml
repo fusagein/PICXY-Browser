@@ -44,11 +44,26 @@ jobs:
           # MozillaBuildSetup is Nullsoft NSIS v3.08 (verified) → silent: /S, /D= last & unquoted
           $p = Start-Process -FilePath $setup -ArgumentList @('/S', "/D=$dest") -Wait -PassThru
           Write-Host "installer exit code: $($p.ExitCode)"
-          if (-not (Test-Path (Join-Path $dest 'start-shell.bat'))) {
-            Get-ChildItem $env:WORK | Format-Table Name, Length
-            throw "MozillaBuild silent install failed — start-shell.bat missing at $dest"
+          # The installer may ignore /D= and use its default dir — locate start-shell.bat for real
+          $candidates = @($dest, 'C:\mozilla-build', 'D:\mozilla-build', (Join-Path $env:LOCALAPPDATA 'mozilla-build'))
+          $found = $null
+          foreach ($c in $candidates) {
+            if (Test-Path (Join-Path $c 'start-shell.bat')) { $found = $c; break }
           }
-          $bash = Get-ChildItem -Path $dest -Recurse -Filter bash.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $found) {
+            Write-Host 'candidate dirs missed — searching C:\ and D:\ (depth 5)'
+            $hit = Get-ChildItem -Path 'C:\','D:\' -Filter 'start-shell.bat' -Recurse -Depth 5 -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($hit) { $found = $hit.Directory.FullName }
+          }
+          if (-not $found) {
+            Write-Host 'WORK contents:'; Get-ChildItem $env:WORK | Format-Table Name, Length
+            if (Test-Path 'C:\mozilla-build') { Write-Host 'C:\mozilla-build contents:'; Get-ChildItem 'C:\mozilla-build' | Select-Object -First 25 | Format-Table Name }
+            throw 'start-shell.bat not found anywhere after silent install'
+          }
+          $mbPosix = ($found -replace '^([A-Za-z]):\\', '/$1/' -replace '\\', '/')
+          Write-Host "MozillaBuild root: $found (posix: $mbPosix)"
+          "MB_ROOT=$mbPosix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $bash = Get-ChildItem -Path $found -Recurse -Filter bash.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $bash) { throw 'bash.exe not found inside MozillaBuild' }
           "BASH=$($bash.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "bash: $($bash.FullName)"

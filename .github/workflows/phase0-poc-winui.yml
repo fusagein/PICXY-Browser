@@ -65,6 +65,7 @@ jobs:
         shell: pwsh
         run: |
           git clone --depth 1 https://github.com/mozilla-firefox/firefox.git D:\gecko-probe 2>&1 | Select-Object -Last 2
+          if ($LASTEXITCODE -ne 0) { throw 'gecko-probe clone failed' }
           $rev = git -C D:\gecko-probe rev-parse HEAD
           $r = @()
           $r += '# Gecko embedding findings — Phase 0 (auto-generated evidence)'
@@ -95,6 +96,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path reports | Out-Null
           ($r -join "`n") | Set-Content reports\gecko-embedding-findings.md -Encoding utf8
           Get-Content reports\gecko-embedding-findings.md
+          # git grep exits 1 on "no matches" — never let that fail an otherwise complete report
+          $global:LASTEXITCODE = 0
 
       - name: Upload PoC evidence
         if: always()
