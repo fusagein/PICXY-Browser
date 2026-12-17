@@ -327,7 +327,6 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
                                 gv.tag = activeTab.session
                             }
                         },
-                        key = activeTab.id,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
