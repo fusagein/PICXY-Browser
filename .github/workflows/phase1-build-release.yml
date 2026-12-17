@@ -30,24 +30,26 @@ jobs:
           Copy-Item -Recurse picxy $env:WORK\picxy
           Get-ChildItem $env:WORK
 
-      - name: Install MozillaBuild
+      - name: Install MozillaBuild (NSIS silent install)
         shell: pwsh
         run: |
-          $zip = Join-Path $env:WORK 'MozillaBuild-latest.zip'
-          $urls = @(
-            'https://ftp.mozilla.org/pub/mozbuild/releases/MozillaBuild-latest.zip',
-            'https://archive.mozilla.org/pub/mozbuild/releases/MozillaBuild-latest.zip'
-          )
-          $ok = $false
-          foreach ($u in $urls) {
-            Write-Host "downloading $u"
-            try { Invoke-WebRequest -Uri $u -OutFile $zip -UseBasicParsing; $ok = $true; break }
-            catch { Write-Host "  failed: $($_.Exception.Message)" }
+          $setup = Join-Path $env:WORK 'MozillaBuildSetup.exe'
+          $dest  = Join-Path $env:WORK 'mozilla-build'
+          $url = 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe'
+          Write-Host "downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile $setup -UseBasicParsing
+          $size = (Get-Item $setup).Length
+          Write-Host "setup size: $size bytes"
+          if ($size -lt 50MB) { throw 'installer download looks truncated' }
+          # MozillaBuildSetup is Nullsoft NSIS v3.08 (verified) → silent: /S, /D= last & unquoted
+          $p = Start-Process -FilePath $setup -ArgumentList @('/S', "/D=$dest") -Wait -PassThru
+          Write-Host "installer exit code: $($p.ExitCode)"
+          if (-not (Test-Path (Join-Path $dest 'start-shell.bat'))) {
+            Get-ChildItem $env:WORK | Format-Table Name, Length
+            throw "MozillaBuild silent install failed — start-shell.bat missing at $dest"
           }
-          if (-not $ok) { throw 'MozillaBuild download failed from all mirrors' }
-          Expand-Archive -Path $zip -DestinationPath $env:WORK -Force
-          $bash = Get-ChildItem -Path $env:WORK -Recurse -Filter bash.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $bash) { throw 'bash.exe not found inside MozillaBuild extraction' }
+          $bash = Get-ChildItem -Path $dest -Recurse -Filter bash.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $bash) { throw 'bash.exe not found inside MozillaBuild' }
           "BASH=$($bash.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "bash: $($bash.FullName)"
 
