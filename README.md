@@ -1,67 +1,62 @@
 # PICXY Browser
 
-> 🖤 An independent, privacy-first **Windows browser** built on the real **Mozilla Firefox / Gecko** codebase.
-> Black & off-white · Spacious · Native · No hidden telemetry.
+> 🖤 One identity, two tracks — both powered by the **real Mozilla Gecko engine**.
 
 | | |
 |---|---|
-| **Product** | PICXY Browser |
-| **Platform** | Windows 10 / 11 |
-| **Engine** | Gecko + SpiderMonkey + Stylo + WebRender (actual Firefox source) |
-| **Languages** | C++ / Rust |
-| **Preferred UI** | WinUI 3 / Windows App SDK / C++/WinRT — *subject to Phase 0 feasibility proof* |
+| **Design identity** | Modern Native Minimal — black & off-white |
+| **Palette** | `#080808` · `#151515` · `#1B1B1B` · `#202020` · `#F4F4F0` · `#EDEDE8` · `#E3E3DC` |
 | **Typography** | Inter (SIL OFL) |
-| **Identity** | Modern Native Minimal — `#080808` / `#F4F4F0` |
-| **Status** | 🟡 **Phase 0 — Technical Feasibility** |
+| **Engine rule** | Gecko everywhere — no WebView, no Chromium, no Electron (SPEC §2) |
 
-> ⚠️ Unofficial project. Not affiliated with, endorsed by, or sponsored by Mozilla.
-> Firefox and related trademarks belong to the Mozilla Foundation. All third-party license notices are preserved.
+---
 
-## 📚 Specification (source of truth)
+## 🤖 Track 1 — Android · **v1.0.0 (released)**
 
-The complete engineering specification lives in **[`docs/SPEC.md`](docs/SPEC.md)**.
-Nothing may be implemented that contradicts it. In particular: **Gecko is mandatory, Chromium/CEF/WebView2/Electron/Tauri are prohibited, and architecture claims must never be fabricated.**
+Part of the **PICXY Suite** (`Internet`) — a 100% native minimalist Android app crafted with **Kotlin** & **Jetpack Compose**.
 
-## 🗺️ Repository map
+### Features
+- **Liquid Glass UI** powered by [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) + PICXY color palette (`#080808` → `#F4F4F0`)
+- Bundled **Inter** typography + 100% official **Tabler Icons**
+- **GeckoView engine** — the real Firefox engine (`org.mozilla.geckoview`), not a WebView
+- **Glass URL bar** with live progress, back/forward & reload controls
+- Tracking protection on by default (`useTrackingProtection`)
+- Minimalist **PICXY Liquid Glass** chrome, 100% native Kotlin + Jetpack Compose
+- Built, tested, linted, and signed 100% on GitHub Actions (`.github/workflows/build.yml`)
 
-```
-PICXY-Browser/
-├── upstream/            # Firefox source is FETCHED by the build system, never committed
-├── picxy/               # All PICXY-specific code (clearly separated from upstream)
-│   ├── branding/        # Icons, splash, product identity
-│   ├── native-ui/       # WinUI 3 / C++/WinRT application layer (if proven feasible)
-│   ├── native-bridge/   # Gecko <-> native UI integration boundary
-│   ├── application/     # Process lifecycle, window management
-│   ├── privacy/         # Telemetry removal, network policy enforcement
-│   ├── security/        # Hardening layers (never replacing Gecko security)
-│   ├── settings/        # Native settings surface
-│   ├── installer/       # Windows installer / uninstaller
-│   └── update/          # Signed update machinery
-├── assets/              # icons / fonts (Inter) / wallpapers
-├── docs/                # SPEC, ARCHITECTURE, PRIVACY, SECURITY, NETWORK-ENDPOINTS, BUILD, RELEASE…
-├── tests/               # unit / integration / ui / privacy / security / performance
-└── .github/workflows/   # Runner-executed feasibility, build, test and privacy-audit pipelines
-```
+---
 
-## 🛣️ Build phases
+## 🖥️ Track 2 — Windows · Gecko desktop (SPEC track)
 
-| Phase | Goal | Status |
-|---|---|---|
-| **0** | Technical feasibility investigation + **running** proof of concept | 🟡 in progress |
-| **1** | Source foundation — unmodified successful Windows build | ⬜ |
-| **2** | Application architecture + integration boundary | ⬜ |
-| **3** | User interface (design tokens, Inter, window, tabs, address bar) | ⬜ |
-| **4** | Browser features (bookmarks → extensions) | ⬜ |
-| **5** | Privacy & security (telemetry removal, network policy, audits) | ⬜ |
-| **6** | Optimization (startup, memory, multiprocess) | ⬜ |
-| **7** | Release (installer, signing, documentation) | ⬜ |
+An independent, privacy-first **Windows browser** built from the official Firefox/Gecko source.
 
-## 🔒 Privacy model
+- 📜 Governing specification: **[`docs/SPEC.md`](docs/SPEC.md)** — Gecko mandatory, Chromium/CEF/WebView2/Electron prohibited, no fabricated architecture claims
+- 🗺️ Source tree: `picxy/` (branding · native-ui · privacy · theme), `docs/`, `tests/`, `scripts/`
+- 🛠️ CI pipelines (GitHub-hosted Windows runner):
+  | Workflow | Purpose |
+  |---|---|
+  | `phase0-environment.yml` | ✅ Runner feasibility inventory |
+  | `phase0-poc-winui.yml` | WinUI 3 shell PoC + source-level Gecko embedding evidence |
+  | `phase1-build-release.yml` | MozillaBuild → Firefox fetch → PICXY layer → `mach build` → verify → package → **Release v0.1.0-alpha** |
+- 🔒 Privacy defaults: telemetry/sponsored/external-suggestions **OFF** (`picxy/privacy/picxy-defaults.js`)
+- 🎨 Chrome theme: monochrome `#080808` layer (`picxy/native-ui/theme/picxy-chrome.css`)
+- Status: **Phase 0/1 — feasibility + first engineering release pipeline**
 
-No telemetry · No analytics · No hidden background connections · No sponsored content.
-Every external endpoint must be inventoried in [`docs/NETWORK-ENDPOINTS.md`](docs/NETWORK-ENDPOINTS.md) before it may exist.
+---
 
-## 📄 License
+## 🎨 Color Palette (shared by both tracks)
 
-Project license: TBD — see [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md).
-Firefox/Gecko code remains under its upstream licenses (MPL-2.0 and others).
+| Role | Hex |
+| :--- | :--- |
+| Main Background | `#080808` |
+| Secondary Background | `#151515` |
+| Cards & Panels | `#1B1B1B` |
+| Inner Surface | `#202020` |
+| Primary White | `#F4F4F0` |
+| Secondary White | `#EDEDE8` |
+| Soft White | `#E3E3DC` |
+
+---
+
+⚠️ Unofficial project. Not affiliated with, endorsed by, or sponsored by Mozilla.
+Firefox, GeckoView and related trademarks belong to the Mozilla Foundation.
