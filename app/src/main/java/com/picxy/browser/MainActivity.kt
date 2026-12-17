@@ -121,6 +121,9 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
     var findVisible by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
 
+
+    val activeTab = tabs.find { it.id == activeId }
+
     fun runFind(backwards: Boolean) {
         val tab = activeTab ?: return
         if (findQuery.isBlank()) return
@@ -129,8 +132,6 @@ fun BrowserApp(runtime: GeckoRuntime, onSessionCreated: (GeckoSession) -> Unit) 
             if (backwards) GeckoSession.FINDER_FIND_BACKWARDS else GeckoSession.FINDER_FIND_FORWARD
         ).then { /* highlight is rendered by GeckoView */ }
     }
-
-    val activeTab = tabs.find { it.id == activeId }
 
     fun attachDelegates(tab: BrowserTab) {
         tab.session.progressDelegate = object : GeckoSession.ProgressDelegate {
