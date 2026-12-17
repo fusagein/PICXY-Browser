@@ -1,0 +1,76 @@
+<Window
+    x:Class="Picxy.Shell.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="PICXY Browser">
+
+    <!-- PICXY design system: #080808 canvas, #151515 surfaces,
+         #202020 inputs, #F4F4F0 text — SPEC §6–8 -->
+    <Grid Background="{StaticResource PicxyBgBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Identity -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12"
+                    Margin="28,24,28,4" VerticalAlignment="Center">
+            <Border Width="34" Height="34" CornerRadius="9"
+                    Background="{StaticResource PicxySurfaceBrush}"
+                    BorderBrush="{StaticResource PicxyTextBrush}" BorderThickness="1">
+                <TextBlock Text="P" Foreground="{StaticResource PicxyTextBrush}"
+                           FontWeight="SemiBold" FontSize="18"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="PICXY Browser"
+                       Foreground="{StaticResource PicxyTextBrush}"
+                       FontSize="20" FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="Gecko · privacy-first"
+                       Foreground="#E3E3DC" FontSize="12"
+                       VerticalAlignment="Center" Opacity="0.75" />
+        </StackPanel>
+
+        <!-- Navigation -->
+        <Grid Grid.Row="1" Margin="28,12,28,16" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="AddressBox"
+                     PlaceholderText="Search or enter address"
+                     Height="44"
+                     Background="{StaticResource PicxySurfaceBrush}"
+                     Foreground="{StaticResource PicxyTextBrush}"
+                     PlaceholderForeground="#E3E3DC"
+                     BorderThickness="0" CornerRadius="10"
+                     FontSize="14" />
+            <Button Grid.Column="1"
+                    x:Name="GoButton"
+                    Content="Go"
+                    Height="44" Padding="22,0"
+                    Background="{StaticResource PicxyTextBrush}"
+                    Foreground="{StaticResource PicxyBgBrush}"
+                    CornerRadius="10" FontWeight="Medium" />
+        </Grid>
+
+        <!-- Content region: the honest placeholder for the Gecko content area -->
+        <Border Grid.Row="2"
+                Background="{StaticResource PicxyPanelBrush}"
+                CornerRadius="16" Margin="28,0,28,28">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                <TextBlock Text="Gecko content area"
+                           Foreground="{StaticResource PicxyTextBrush}"
+                           FontSize="18" FontWeight="Medium"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="Integration proof pending — Phase 0."
+                           Foreground="#EDEDE8" FontSize="13"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="No WebView2 · No Chromium · No Electron — SPEC §2"
+                           Foreground="#E3E3DC" FontSize="12"
+                           HorizontalAlignment="Center" Opacity="0.8" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

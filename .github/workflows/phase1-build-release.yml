@@ -1,0 +1,168 @@
+name: Phase 1 · Build & Release v0.1.0-alpha
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phase1-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Firefox baseline → PICXY layer → verify → package → release
+    runs-on: windows-latest
+    timeout-minutes: 355
+    env:
+      WORK: D:\picxy-work
+      SRC: D:\picxy-work\firefox
+    steps:
+      - name: Checkout PICXY Browser
+        uses: actions/checkout@v4
+
+      - name: Prepare workspace on D:
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:WORK | Out-Null
+          Copy-Item -Recurse scripts $env:WORK\scripts
+          Copy-Item -Recurse picxy $env:WORK\picxy
+          Get-ChildItem $env:WORK
+
+      - name: Install MozillaBuild
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:WORK 'MozillaBuild-latest.zip'
+          $urls = @(
+            'https://ftp.mozilla.org/pub/mozbuild/releases/MozillaBuild-latest.zip',
+            'https://archive.mozilla.org/pub/mozbuild/releases/MozillaBuild-latest.zip'
+          )
+          $ok = $false
+          foreach ($u in $urls) {
+            Write-Host "downloading $u"
+            try { Invoke-WebRequest -Uri $u -OutFile $zip -UseBasicParsing; $ok = $true; break }
+            catch { Write-Host "  failed: $($_.Exception.Message)" }
+          }
+          if (-not $ok) { throw 'MozillaBuild download failed from all mirrors' }
+          Expand-Archive -Path $zip -DestinationPath $env:WORK -Force
+          $bash = Get-ChildItem -Path $env:WORK -Recurse -Filter bash.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $bash) { throw 'bash.exe not found inside MozillaBuild extraction' }
+          "BASH=$($bash.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "bash: $($bash.FullName)"
+
+      - name: Fetch official Firefox source (shallow, pinned revision)
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/mozilla-firefox/firefox.git $env:SRC
+          cd $env:SRC
+          $rev = git rev-parse HEAD
+          $desc = git log -1 --pretty=%s
+          "FIREFOX_REVISION=$rev" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FIREFOX_DESC=$desc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "revision: $rev"
+          Write-Host "subject : $desc"
+          # record which branding directory the default configuration uses
+          if (Test-Path "$env:SRC\browser\branding\unofficial\application.ini") { Write-Host 'branding: unofficial present' }
+
+      - name: Apply PICXY layer (branding + privacy defaults + chrome theme + icons)
+        shell: pwsh
+        run: |
+          & $env:BASH --login -lc 'bash /d/picxy-work/scripts/phase1.sh apply'
+
+      - name: Build — mach build (MOZ_BUILD_JOBS=2)
+        shell: pwsh
+        run: |
+          & $env:BASH --login -lc 'bash /d/picxy-work/scripts/phase1.sh build'
+
+      - name: Tail build log on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:WORK 'build.log'
+          if (Test-Path $log) { Get-Content $log -Tail 300 } else { Write-Host 'no build.log produced' }
+
+      - name: Verify executable (headless --version)
+        shell: pwsh
+        run: |
+          & $env:BASH --login -lc 'bash /d/picxy-work/scripts/phase1.sh verify'
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:WORK 'PICXY-Browser-v0.1.0-alpha-win64.zip'
+          if (Test-Path $out) { Remove-Item $out -Force }
+          & C:\Windows\System32\tar.exe -a -cf $out --exclude='*.pdb' --exclude='*.log' -C (Join-Path $env:SRC 'dist') bin
+          if (-not (Test-Path $out)) { throw 'package not created' }
+          $item = Get-Item $out
+          Write-Host "zip: $([math]::Round($item.Length/1MB,1)) MB"
+          $hash = (Get-FileHash $out -Algorithm SHA256).Hash
+          "SHA256=$hash" | Out-File -FilePath (Join-Path $env:WORK 'zip.sha256') -Encoding utf8
+          $hash | Set-Content (Join-Path $env:WORK 'zip.sha256.txt') -Encoding utf8
+          if ($item.Length -gt 1900MB) { throw 'zip too large for a GitHub release asset' }
+
+      - name: Assemble build report
+        if: always()
+        shell: pwsh
+        run: |
+          $W = $env:WORK
+          $r = @()
+          $r += '# PICXY v0.1.0-alpha — build report'
+          $r += "- Runner: $env:RUNNER_OS / $env:ImageOS $env:ImageVersion"
+          $r += "- Firefox revision: $($env:FIREFOX_REVISION)"
+          $r += "- Revision subject: $($env:FIREFOX_DESC)"
+          $r += "- Generated: $(Get-Date -Format o)"
+          foreach ($f in @('apply-report.txt','version.txt','zip.sha256')) {
+            $p = Join-Path $W $f
+            if (Test-Path $p) { $r += ''; $r += "## $f"; $r += ((Get-Content $p -Raw) -split "`n" | Select-Object -First 80) -join "`n" }
+          }
+          $zip = Join-Path $W 'PICXY-Browser-v0.1.0-alpha-win64.zip'
+          if (Test-Path $zip) { $r += ''; $r += "## package"; $r += "- size: $([math]::Round((Get-Item $zip).Length/1MB,1)) MB" }
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          ($r -join "`n") | Set-Content reports\build-report.md -Encoding utf8
+          Get-Content reports\build-report.md
+
+      - name: Upload build report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-build-report
+          path: reports/
+          if-no-files-found: warn
+
+      - name: Create GitHub Release v0.1.0-alpha (only if fully verified)
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $W = $env:WORK
+          $zip = Join-Path $W 'PICXY-Browser-v0.1.0-alpha-win64.zip'
+          if (-not (Test-Path $zip)) { throw 'verified package missing — release aborted' }
+          $rev = $env:FIREFOX_REVISION
+          $notes = @"
+          # PICXY Browser v0.1.0-alpha — first engineering release
+
+          **What this is**
+          - A real, working Windows browser built from the official Firefox/Gecko source at revision ``$rev``
+          - PICXY product layer: product name/branding, privacy default preferences (telemetry, sponsored content and external search suggestions OFF), monochrome chrome theme (#080808 / #F4F4F0)
+          - Portable archive of ``dist/bin`` — run ``firefox.exe``
+
+          **Honest limitations (SPEC §3 / §59 — no pretending)**
+          - The UI is still the Gecko-rendered Firefox frontend with PICXY theming applied; the WinUI 3 native shell is in Phase 0 proof-of-concept and is **not yet integrated**
+          - The executable is still named ``firefox.exe`` (app-name change deferred to Phase 2)
+          - Privacy: defaults-level preference lockdown only; source-level service removal and the full network endpoint audit belong to Phase 5
+          - No installer yet (portable zip only); built as an engineering/debug-class build on a 2-core CI runner
+
+          Built with the PICXY pipeline: ``.github/workflows/phase1-build-release.yml``.
+          Not affiliated with, endorsed by, or sponsored by Mozilla. Firefox trademarks belong to the Mozilla Foundation.
+          "@
+          $nf = Join-Path $W 'release-notes.md'
+          ($notes -replace '(?m)^\s{10}', '') | Set-Content $nf -Encoding utf8
+          gh release view v0.1.0-alpha *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload v0.1.0-alpha $zip --clobber
+          } else {
+            gh release create v0.1.0-alpha $zip --prerelease --title 'PICXY Browser v0.1.0-alpha' --notes-file $nf
+          }
+          Write-Host 'release published ✅'

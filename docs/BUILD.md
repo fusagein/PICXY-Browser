@@ -1,6 +1,6 @@
 # 🧱 BUILD
 
-**Status:** 🟡 Phase 0 — ✅ environment inventory **passed** (see `PHASE0-ENVIRONMENT.md`), ⏳ PoC + Phase 1 bootstrap pending.
+**Status:** 🟡 Phase 0 — ✅ environment inventory **passed** (see `PHASE0-ENVIRONMENT.md`); ⏳ WinUI3 PoC + Phase 1 build/release pipeline dispatched.
 
 ## Rules
 
@@ -17,5 +17,5 @@ See `SPEC.md` §57 (Phase 0 → Phase 7).
 | Workflow | Purpose |
 |---|---|
 | `phase0-environment.yml` | ✅ Done — Windows runner inventory: RAM, disk, toolchain, upstream source probes (run 50106559927) |
-| _(next)_ PoC workflow | WinUI3 ↔ Gecko integration proof — only after inventory passes |
-| _(next)_ Phase 1 workflow | Unmodified Firefox Windows build attempt |
+| `phase0-poc-winui.yml` | ⏳ WinUI 3 shell build+launch attempt and source-level Gecko embedding research (evidence artifact) |
+| `phase1-build-release.yml` | ⏳ Full pipeline: MozillaBuild → shallow Firefox fetch → PICXY layer → `mach build` → verify → package → **GitHub Release v0.1.0-alpha** |

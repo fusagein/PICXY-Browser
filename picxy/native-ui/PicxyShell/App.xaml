@@ -1,0 +1,17 @@
+<Application
+    x:Class="Picxy.Shell.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <Color x:Key="PicxyBgColor">#080808</Color>
+            <Color x:Key="PicxyPanelColor">#151515</Color>
+            <Color x:Key="PicxySurfaceColor">#202020</Color>
+            <Color x:Key="PicxyTextColor">#F4F4F0</Color>
+            <SolidColorBrush x:Key="PicxyBgBrush" Color="{StaticResource PicxyBgColor}" />
+            <SolidColorBrush x:Key="PicxyPanelBrush" Color="{StaticResource PicxyPanelColor}" />
+            <SolidColorBrush x:Key="PicxySurfaceBrush" Color="{StaticResource PicxySurfaceColor}" />
+            <SolidColorBrush x:Key="PicxyTextBrush" Color="{StaticResource PicxyTextColor}" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

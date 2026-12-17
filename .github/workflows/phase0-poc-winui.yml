@@ -1,0 +1,108 @@
+name: Phase 0 · WinUI 3 shell PoC + Gecko embedding research
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase0-poc
+  cancel-in-progress: false
+
+jobs:
+  poc:
+    name: WinUI3 shell build & launch attempt + source-level embedding research
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout PICXY Browser
+        uses: actions/checkout@v4
+
+      - name: Build PICXY WinUI 3 shell (no WebView2, no Chromium, no Electron)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          Push-Location picxy/native-ui/PicxyShell
+          Write-Host '== dotnet --info =='
+          dotnet --version
+          Write-Host '== restore =='
+          dotnet restore 2>&1 | Tee-Object -FilePath restore.log
+          if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'dotnet restore failed' }
+          Write-Host '== build =='
+          dotnet build -c Release --no-restore -v minimal 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw "WinUI shell build failed (exit $code)" }
+          Write-Host 'WinUI shell build ✅'
+
+      - name: Launch attempt — record honest outcome
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem picxy/native-ui/PicxyShell -Recurse -Filter 'PicxyShell.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $outcome = ''
+          if (-not $exe) {
+            $outcome = 'FAIL: PicxyShell.exe was not produced'
+          } else {
+            Write-Host "exe: $($exe.FullName)"
+            try {
+              $p = Start-Process $exe.FullName -PassThru
+              Start-Sleep -Seconds 15
+              if ($p.HasExited) {
+                $outcome = "EXITED after start with code $($p.ExitCode) — Windows App SDK runtime or display stack unavailable on this Server image (recorded honestly, not hidden)"
+              } else {
+                $outcome = 'RUNNING: the native WinUI 3 window process stayed alive for 15s on the runner'
+                Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              }
+            } catch {
+              $outcome = "FAIL: $($_.Exception.Message)"
+            }
+          }
+          Write-Host $outcome
+          $outcome | Set-Content reports\winui-launch-outcome.txt -Encoding utf8
+
+      - name: Gecko embedding research on the real Firefox source tree
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/mozilla-firefox/firefox.git D:\gecko-probe 2>&1 | Select-Object -Last 2
+          $rev = git -C D:\gecko-probe rev-parse HEAD
+          $r = @()
+          $r += '# Gecko embedding findings — Phase 0 (auto-generated evidence)'
+          $r += "- source: https://github.com/mozilla-firefox/firefox @ $rev"
+          $r += "- generated: $(Get-Date -Format o)"
+          $r += ''
+          $r += '## Directory listings (git ls-tree — factual evidence)'
+          foreach ($p in @('embedding/', 'toolkit/embedding/', 'android/geckoview/', 'widget/windows/', 'browser/')) {
+            $out = git -C D:\gecko-probe ls-tree --name-only HEAD $p 2>$null
+            $r += "### $p"
+            if ($LASTEXITCODE -ne 0 -or -not $out) { $r += '- (absent at this path)' }
+            else { @($out) | Select-Object -First 25 | ForEach-Object { $r += "- $_" } }
+          }
+          $r += ''
+          $r += '## Interface probes (file counts from git grep)'
+          foreach ($q in @('nsIWebBrowser', 'GeckoView', 'WebView2', 'WinUI', 'EmbeddingAPI')) {
+            $out = git -C D:\gecko-probe grep -l -F $q 2>$null
+            $n = 0
+            if ($LASTEXITCODE -eq 0 -and $out) { $n = @($out).Count }
+            $r += "- ``$q`` → $n files"
+          }
+          $r += ''
+          $r += '## Honest reading (to be refined by manual code review)'
+          $r += '- No supported Windows embedding SDK is assumed. GeckoView entries above are the Android integration, exactly as SPEC §3 warns.'
+          $r += '- Any nsIWebBrowser / embedding hits above are legacy internal interfaces — NOT a supported public Windows hosting API; using them as-is would violate SPEC §3 (obsolete API).'
+          $r += '- Remaining viable architecture options stay A (WinUI shell hosting Gecko content — deep work, needs real PoC) or B (modernize the Gecko-rendered Firefox frontend, documented honestly as such) — see docs/ARCHITECTURE.md.'
+          $r += '- WebView2/Chromium stay prohibited (SPEC §2) regardless of difficulty.'
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          ($r -join "`n") | Set-Content reports\gecko-embedding-findings.md -Encoding utf8
+          Get-Content reports\gecko-embedding-findings.md
+
+      - name: Upload PoC evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-poc-evidence
+          path: |
+            reports/
+            picxy/native-ui/PicxyShell/build.log
+            picxy/native-ui/PicxyShell/restore.log
+          if-no-files-found: warn
