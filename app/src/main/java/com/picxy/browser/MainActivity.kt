@@ -35,6 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.picxy.browser.ui.glass.ProvideGlassBackdrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.picxy.browser.ui.theme.PicxyBrowserTheme
+import com.picxy.browser.ui.glass.GlassChip
 import com.picxy.browser.ui.theme.PicxyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,10 +93,18 @@ class MainActivity : ComponentActivity() {
         runtime = rt
         setContent {
             PicxyBrowserTheme {
-                BrowserApp(
-                    runtime = rt,
-                    onSessionCreated = { openSessions.add(it) }
-                )
+                val picxyBackdrop = rememberLayerBackdrop {
+                    drawRect(PicxyColors.PureBlack)
+                    drawContent()
+                }
+                ProvideGlassBackdrop(picxyBackdrop) {
+                    Box(Modifier.fillMaxSize().layerBackdrop(picxyBackdrop)) {
+                        BrowserApp(
+                            runtime = rt,
+                            onSessionCreated = { openSessions.add(it) }
+                        )
+                    }
+                }
             }
         }
     }
@@ -493,16 +505,7 @@ private fun UrlListView(
 
 @Composable
 private fun TextChip(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelSmall,
-        color = PicxyColors.TextSecondary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(PicxyColors.SurfaceDark)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    )
+    GlassChip(label = label, onClick = onClick)
 }
 
 @Composable
